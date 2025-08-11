@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Futuristic City Tour</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            color: white;
+            background-color: #000;
+        }
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+        .scroll-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none; /* Firefox */
+            -ms-overflow-style: none; /* IE and Edge */
+        }
+        .scroll-container::-webkit-scrollbar {
+            display: none; /* Chrome, Safari, Opera */
+        }
+        .section {
+            height: 100vh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            scroll-snap-align: start;
+            transition: opacity 1s ease-in-out;
+            pointer-events: none; /* Allows mouse events to pass through to the canvas */
+        }
+        .section-content {
+            text-align: center;
+            padding: 2rem;
+            max-width: 48rem;
+            margin: auto;
+            pointer-events: auto; /* Re-enable pointer events for the content */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- This will hold the WebGL canvas -->
+    <div id="three-container"></div>
+
+    <!-- The scrollable overlay for the content -->
+    <div id="scroll-container" class="scroll-container">
+        <!-- Section 1: Introduction -->
+        <div class="section" id="section-0">
+            <div class="section-content">
+                <h1 class="text-4xl md:text-7xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-purple-500">Welcome to the City of Tomorrow</h1>
+                <p class="text-lg md:text-xl font-light max-w-2xl mx-auto">Scroll to embark on a journey through CodeVynex, the hub of digital innovation.</p>
+            </div>
+        </div>
+
+        <!-- Section 2: About Us -->
+        <div class="section" id="section-1">
+            <div class="section-content">
+                <h2 class="text-3xl md:text-5xl font-bold mb-4 text-cyan-400">About Us</h2>
+                <p class="text-md md:text-lg font-light max-w-2xl mx-auto">We are digital architects, building bold futures with code. Our mission is to empower businesses with cutting-edge technology and innovation.</p>
+            </div>
+        </div>
+
+        <!-- Section 3: Our Services -->
+        <div class="section" id="section-2">
+            <div class="section-content">
+                <h2 class="text-3xl md:text-5xl font-bold mb-4 text-purple-400">Our Services</h2>
+                <p class="text-md md:text-lg font-light max-w-2xl mx-auto">From web development and mobile apps to custom software solutions, we provide a full spectrum of services to help your business thrive in the digital landscape.</p>
+            </div>
+        </div>
+
+        <!-- Section 4: Contact -->
+        <div class="section" id="section-3">
+            <div class="section-content">
+                <h2 class="text-3xl md:text-5xl font-bold mb-4 text-pink-500">Get in Touch</h2>
+                <p class="text-md md:text-lg font-light max-w-2xl mx-auto">Ready to start your project? Contact us for a free consultation and let's build the future together.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- three.js library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script type="module">
+        // --- Global Variables ---
+        let scene, camera, renderer, cityGroup, lights;
+        let currentSection = 0;
+        let isAnimating = false;
+        let animationFrameId = null;
+
+        // --- Camera positions and rotations for each section ---
+        const sectionPositions = [
+            { pos: new THREE.Vector3(0, 50, 100), rot: new THREE.Vector3(-0.3, 0, 0) }, // Intro
+            { pos: new THREE.Vector3(-80, 20, 0), rot: new THREE.Vector3(-0.1, 1.57, 0) }, // About
+            { pos: new THREE.Vector3(80, 30, 0), rot: new THREE.Vector3(-0.2, -1.57, 0) }, // Services
+            { pos: new THREE.Vector3(0, 10, -80), rot: new THREE.Vector3(0.1, 3.14, 0) }, // Contact
+        ];
+
+        // --- Function to set up the 3D scene ---
+        function init() {
+            try {
+                // 1. Scene Setup
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0a0a0a, 0.015);
+
+                // 2. Camera Setup
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.copy(sectionPositions[0].pos);
+                camera.rotation.set(sectionPositions[0].rot.x, sectionPositions[0].rot.y, sectionPositions[0].rot.z);
+
+                // 3. Renderer Setup
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(window.devicePixelRatio);
+                document.getElementById('three-container').appendChild(renderer.domElement);
+
+                // 4. Lighting
+                const ambientLight = new THREE.AmbientLight(0x404040, 2);
+                scene.add(ambientLight);
+                const pointLight1 = new THREE.PointLight(0x00ffff, 50, 100);
+                pointLight1.position.set(0, 50, 50);
+                scene.add(pointLight1);
+                const pointLight2 = new THREE.PointLight(0xff00ff, 50, 100);
+                pointLight2.position.set(50, 50, -50);
+                scene.add(pointLight2);
+                lights = [pointLight1, pointLight2];
+
+                // 5. Create the Futuristic City
+                cityGroup = new THREE.Group();
+                const buildingMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x0a0a0a,
+                    emissive: 0x0a0a0a,
+                    roughness: 0.8,
+                    metalness: 0.9,
+                });
+                const windowMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x00ffff,
+                    emissive: 0x00ffff,
+                    emissiveIntensity: 0.5,
+                });
+
+                for (let i = 0; i < 200; i++) {
+                    const buildingHeight = Math.random() * 80 + 10;
+                    const buildingGeo = new THREE.BoxGeometry(
+                        Math.random() * 8 + 4,
+                        buildingHeight,
+                        Math.random() * 8 + 4
+                    );
+                    const building = new THREE.Mesh(buildingGeo, buildingMaterial);
+                    building.position.set(
+                        (Math.random() - 0.5) * 300,
+                        buildingHeight / 2,
+                        (Math.random() - 0.5) * 300
+                    );
+                    cityGroup.add(building);
+
+                    // Add "windows" as glowing planes
+                    for (let j = 0; j < Math.floor(buildingHeight / 5); j++) {
+                        const windowGeo = new THREE.PlaneGeometry(
+                            building.geometry.parameters.width * 0.8,
+                            1
+                        );
+                        const windowPlane = new THREE.Mesh(windowGeo, windowMaterial);
+                        windowPlane.position.set(
+                            building.position.x,
+                            j * 5 + 5,
+                            building.position.z + building.geometry.parameters.depth / 2 + 0.1
+                        );
+                        windowPlane.rotation.y = Math.PI; // Face the other way
+                        cityGroup.add(windowPlane);
+                    }
+                }
+                scene.add(cityGroup);
+
+                // Start the animation loop
+                animate();
+
+                // Set initial opacity for the first section
+                updateContentOpacity();
+            } catch (e) {
+                console.error("Error initializing WebGL:", e);
+                document.body.innerHTML = `
+                    <div style="display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #000;">
+                        <p style="text-align: center; padding: 2rem; max-width: 48rem;">
+                            Your browser does not support WebGL, which is required for the 3D experience. Please try a different browser or device.
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        // --- Animation Loop ---
+        function animate() {
+            animationFrameId = requestAnimationFrame(animate);
+
+            // Smoothly interpolate the camera to the target section position
+            const targetPos = sectionPositions[currentSection].pos;
+            const targetRot = sectionPositions[currentSection].rot;
+            
+            camera.position.lerp(targetPos, 0.05);
+            camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, targetRot.x, 0.05);
+            camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, targetRot.y, 0.05);
+            camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, targetRot.z, 0.05);
+
+            // Animate city elements
+            if (cityGroup) {
+                cityGroup.rotation.y += 0.0001; // Slow, subtle rotation
+            }
+            if (lights && lights.length === 2) {
+                lights[0].position.x = Math.sin(Date.now() * 0.0005) * 100;
+                lights[1].position.x = Math.sin(Date.now() * 0.0005 + Math.PI) * 100;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Update Content Opacity based on currentSection ---
+        function updateContentOpacity() {
+            for (let i = 0; i < sectionPositions.length; i++) {
+                const sectionElement = document.getElementById(`section-${i}`);
+                if (sectionElement) {
+                    sectionElement.style.opacity = (i === currentSection) ? '1' : '0';
+                }
+            }
+        }
+
+        // --- Event Listeners ---
+        window.addEventListener('resize', () => {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        document.getElementById('scroll-container').addEventListener('scroll', (e) => {
+            const scrollableHeight = e.target.scrollHeight - e.target.clientHeight;
+            if (scrollableHeight <= 0) return;
+            const scrollPosition = e.target.scrollTop;
+            
+            const totalSections = sectionPositions.length;
+            const sectionHeight = scrollableHeight / totalSections;
+            let newSection = Math.floor(scrollPosition / sectionHeight);
+            
+            newSection = Math.max(0, Math.min(newSection, totalSections - 1));
+            
+            if (newSection !== currentSection) {
+                currentSection = newSection;
+                updateContentOpacity();
+            }
+        });
+        
+        // --- Start the application ---
+        window.onload = function() {
+            init();
+        };
+
+    </script>
+</body>
+</html>
+
+
